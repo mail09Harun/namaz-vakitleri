@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="İstanbul için güncel namaz vakitleri - Ana ekrana eklenebilir uygulama">
+    <meta name="theme-color" content="#2E7D32">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Namaz Vakitleri">
+    
+    <title>Namaz Vakitleri - İstanbul</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- iOS için ikonlar -->
+    <link rel="apple-touch-icon" href="icon-192.png">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="icon-192.png">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #2E7D32 0%, #1B5E20 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 0;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        .container {
+            background: white;
+            border-radius: 0;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            width: 100%;
+            max-width: 500px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        @media (min-width: 768px) {
+            body {
+                padding: 20px;
+            }
+            
+            .container {
+                border-radius: 20px;
+                min-height: auto;
+                max-height: 95vh;
+            }
+        }
+
+        .header {
+            background: #1B5E20;
+            color: white;
+            padding: 25px 20px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .header h1 {
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .header .date {
+            font-size: 14px;
+            opacity: 0.9;
+            font-weight: 300;
+        }
+
+        .current-time {
+            background: #388E3C;
+            color: white;
+            padding: 30px 20px;
+            text-align: center;
+        }
+
+        .current-prayer {
+            font-size: 20px;
+            font-weight: 500;
+            margin-bottom: 8px;
+            opacity: 0.95;
+        }
+
+        .clock {
+            font-size: 52px;
+            font-weight: 700;
+            margin: 8px 0;
+            letter-spacing: 1px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .remaining-time {
+            font-size: 14px;
+            opacity: 0.85;
+            margin-top: 8px;
+        }
+
+        .prayer-times {
+            flex: 1;
+            overflow-y: auto;
+            padding: 5px 0;
+        }
+
+        .prayer-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 20px;
+            border-bottom: 1px solid #e0e0e0;
+            transition: all 0.2s ease;
+            min-height: 70px;
+        }
+
+        .prayer-item:last-child {
+            border-bottom: none;
+        }
+
+        .prayer-item:active {
+            background: #f5f5f5;
+        }
+
+        .prayer-item.active {
+            background: linear-gradient(90deg, #E8F5E9 0%, #C8E6C9 100%);
+            border-left: 4px solid #2E7D32;
+        }
+
+        .prayer-name {
+            font-size: 20px;
+            color: #333;
+            font-weight: 400;
+        }
+
+        .prayer-item.active .prayer-name {
+            font-weight: 700;
+            color: #1B5E20;
+        }
+
+        .prayer-time {
+            font-size: 20px;
+            color: #555;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .prayer-item.active .prayer-time {
+            font-weight: 700;
+            color: #1B5E20;
+        }
+
+        .bell-icon {
+            display: none;
+            font-size: 18px;
+            animation: ring 1s ease-in-out infinite;
+        }
+
+        .prayer-item.active .bell-icon {
+            display: inline;
+        }
+
+        @keyframes ring {
+            0%, 100% { transform: rotate(0deg); }
+            10%, 30% { transform: rotate(-10deg); }
+            20%, 40% { transform: rotate(10deg); }
+        }
+
+        .footer {
+            text-align: center;
+            padding: 12px 15px;
+            font-size: 11px;
+            color: white;
+            background: #2E7D32;
+            opacity: 0.85;
+            margin-top: auto;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+        }
+
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+
+        /* Install prompt */
+        .install-prompt {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 15px 25px;
+            border-radius: 30px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            display: none;
+            align-items: center;
+            gap: 15px;
+            z-index: 1000;
+            max-width: 90%;
+        }
+
+        .install-prompt.show {
+            display: flex;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateX(-50%) translateY(100px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(-50%) translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .install-btn {
+            background: #2E7D32;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .install-btn:active {
+            background: #1B5E20;
+        }
+
+        .close-prompt {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Status indicator */
+        .status {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4CAF50;
+            margin-right: 5px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .status.offline {
+            background: #FF5722;
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🕌 İstanbul</h1>
+            <div class="date" id="tarih">
+                <span class="status" id="status"></span>
+                Yükleniyor...
+            </div>
+        </div>
+
+        <div class="current-time">
+            <div class="current-prayer" id="aktifVakit">-</div>
+            <div class="clock" id="saat">00:00</div>
+            <div class="remaining-time" id="kalanSure">-</div>
+        </div>
+
+        <div class="prayer-times" id="vakitler">
+            <div class="loading">Namaz vakitleri yükleniyor</div>
+        </div>
+
+        <div class="footer">
+            Diyanet İşleri Başkanlığı verileri
+        </div>
+    </div>
+
+    <!-- Install Prompt -->
+    <div class="install-prompt" id="installPrompt">
+        <span>📱 Ana ekrana ekle</span>
+        <button class="install-btn" id="installBtn">Ekle</button>
+        <button class="close-prompt" id="closePrompt">×</button>
+    </div>
+
+    <script>
+        // PWA Install
+        let deferredPrompt;
+        const installPrompt = document.getElementById('installPrompt');
+        const installBtn = document.getElementById('installBtn');
+        const closePrompt = document.getElementById('closePrompt');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            
+            // Daha önce kapatılmamışsa göster
+            if (!localStorage.getItem('installPromptClosed')) {
+                setTimeout(() => {
+                    installPrompt.classList.add('show');
+                }, 3000);
+            }
+        });
+
+        installBtn.addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                console.log(`Kullanıcı seçimi: ${outcome}`);
+                deferredPrompt = null;
+            }
+            installPrompt.classList.remove('show');
+        });
+
+        closePrompt.addEventListener('click', () => {
+            installPrompt.classList.remove('show');
+            localStorage.setItem('installPromptClosed', 'true');
+        });
+
+        // Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(reg => console.log('Service Worker kayıtlı:', reg.scope))
+                    .catch(err => console.log('Service Worker hatası:', err));
+            });
+        }
+
+        // App Logic
+        const ISTANBUL_LAT = 41.0082;
+        const ISTANBUL_LNG = 28.9784;
+        
+        let gunlukVakitler = {};
+        let isOnline = navigator.onLine;
+
+        const aylar = [
+            'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+            'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
+        ];
+
+        const gunler = [
+            'Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'
+        ];
+
+        // Online/Offline durumu
+        window.addEventListener('online', () => {
+            isOnline = true;
+            updateStatus();
+            vakitleriYukle();
+        });
+
+        window.addEventListener('offline', () => {
+            isOnline = false;
+            updateStatus();
+        });
+
+        function updateStatus() {
+            const statusEl = document.getElementById('status');
+            if (isOnline) {
+                statusEl.classList.remove('offline');
+            } else {
+                statusEl.classList.add('offline');
+            }
+        }
+
+        async function vakitleriYukle() {
+            try {
+                const bugun = new Date();
+                const gun = bugun.getDate();
+                const ay = bugun.getMonth() + 1;
+                const yil = bugun.getFullYear();
+                
+                const url = `https://api.aladhan.com/v1/timings/${gun}-${ay}-${yil}?latitude=${ISTANBUL_LAT}&longitude=${ISTANBUL_LNG}&method=13`;
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.code === 200) {
+                    const timings = data.data.timings;
+                    
+                    gunlukVakitler = {
+                        'İmsak': parseVakit(timings.Fajr),
+                        'Güneş': parseVakit(timings.Sunrise),
+                        'Öğle': parseVakit(timings.Dhuhr),
+                        'İkindi': parseVakit(timings.Asr),
+                        'Akşam': parseVakit(timings.Maghrib),
+                        'Yatsı': parseVakit(timings.Isha)
+                    };
+                    
+                    // LocalStorage'a kaydet
+                    localStorage.setItem('vakitler', JSON.stringify(gunlukVakitler));
+                    localStorage.setItem('vakitlerTarih', bugun.toDateString());
+                    
+                    vakitleriGoster();
+                }
+            } catch (error) {
+                console.error('Veri yüklenirken hata:', error);
+                // Önbellekten yükle
+                oncellektenYukle();
+            }
+        }
+
+        function oncellektenYukle() {
+            const kaydedilmisVakitler = localStorage.getItem('vakitler');
+            const kaydedilmisTarih = localStorage.getItem('vakitlerTarih');
+            const bugun = new Date().toDateString();
+            
+            if (kaydedilmisVakitler && kaydedilmisTarih === bugun) {
+                // Aynı günse kaydedilmiş verileri kullan
+                const parsed = JSON.parse(kaydedilmisVakitler);
+                gunlukVakitler = {};
+                for (const [vakit, zaman] of Object.entries(parsed)) {
+                    gunlukVakitler[vakit] = new Date(zaman);
+                }
+                vakitleriGoster();
+            } else {
+                // Örnek veriler
+                ornekVerileriKullan();
+            }
+        }
+
+        function ornekVerileriKullan() {
+            const bugun = new Date();
+            gunlukVakitler = {
+                'İmsak': new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate(), 6, 30),
+                'Güneş': new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate(), 8, 4),
+                'Öğle': new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate(), 13, 11),
+                'İkindi': new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate(), 15, 28),
+                'Akşam': new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate(), 17, 47),
+                'Yatsı': new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate(), 19, 7)
+            };
+            vakitleriGoster();
+        }
+
+        function parseVakit(vakit) {
+            const [saat, dakika] = vakit.split(':').map(Number);
+            const bugun = new Date();
+            return new Date(bugun.getFullYear(), bugun.getMonth(), bugun.getDate(), saat, dakika);
+        }
+
+        function vakitleriGoster() {
+            const vakitlerDiv = document.getElementById('vakitler');
+            vakitlerDiv.innerHTML = '';
+            
+            const aktifVakit = aktifVaktiGetir();
+            
+            for (const [vakit, zaman] of Object.entries(gunlukVakitler)) {
+                const item = document.createElement('div');
+                item.className = 'prayer-item';
+                if (vakit === aktifVakit) {
+                    item.classList.add('active');
+                }
+                
+                const saat = zaman.getHours().toString().padStart(2, '0');
+                const dakika = zaman.getMinutes().toString().padStart(2, '0');
+                
+                item.innerHTML = `
+                    <div class="prayer-name">${vakit}</div>
+                    <div class="prayer-time">
+                        ${saat}:${dakika}
+                        <span class="bell-icon">🔔</span>
+                    </div>
+                `;
+                
+                vakitlerDiv.appendChild(item);
+            }
+        }
+
+        function aktifVaktiGetir() {
+            const simdi = new Date();
+            
+            if (simdi < gunlukVakitler['İmsak']) return 'İmsak';
+            if (simdi < gunlukVakitler['Güneş']) return 'İmsak';
+            if (simdi < gunlukVakitler['Öğle']) return 'Güneş';
+            if (simdi < gunlukVakitler['İkindi']) return 'Öğle';
+            if (simdi < gunlukVakitler['Akşam']) return 'İkindi';
+            if (simdi < gunlukVakitler['Yatsı']) return 'Akşam';
+            return 'Yatsı';
+        }
+
+        function sonrakiVaktiGetir() {
+            const simdi = new Date();
+            
+            if (simdi < gunlukVakitler['İmsak']) return 'İmsak';
+            if (simdi < gunlukVakitler['Güneş']) return 'Güneş';
+            if (simdi < gunlukVakitler['Öğle']) return 'Öğle';
+            if (simdi < gunlukVakitler['İkindi']) return 'İkindi';
+            if (simdi < gunlukVakitler['Akşam']) return 'Akşam';
+            if (simdi < gunlukVakitler['Yatsı']) return 'Yatsı';
+            return 'İmsak';
+        }
+
+        function ekraniGuncelle() {
+            const simdi = new Date();
+            
+            // Tarih
+            const gun = gunler[simdi.getDay()];
+            const tarih = simdi.getDate();
+            const ay = aylar[simdi.getMonth()];
+            const yil = simdi.getFullYear();
+            
+            const statusIcon = isOnline ? 
+                '<span class="status"></span>' : 
+                '<span class="status offline"></span>';
+            
+            document.getElementById('tarih').innerHTML = 
+                `${statusIcon}${gun}, ${tarih} ${ay} ${yil}`;
+            
+            // Saat
+            const saat = simdi.getHours().toString().padStart(2, '0');
+            const dakika = simdi.getMinutes().toString().padStart(2, '0');
+            const saniye = simdi.getSeconds().toString().padStart(2, '0');
+            document.getElementById('saat').textContent = `${saat}:${dakika}`;
+            
+            // Aktif vakit
+            const aktifVakit = aktifVaktiGetir();
+            document.getElementById('aktifVakit').textContent = aktifVakit;
+            
+            // Kalan süre
+            const sonrakiVakit = sonrakiVaktiGetir();
+            let sonrakiVakitZamani = gunlukVakitler[sonrakiVakit];
+            
+            // Eğer Yatsı'dan sonraysa yarının İmsakına bak
+            if (sonrakiVakit === 'İmsak' && simdi > gunlukVakitler['Yatsı']) {
+                sonrakiVakitZamani = new Date(sonrakiVakitZamani);
+                sonrakiVakitZamani.setDate(sonrakiVakitZamani.getDate() + 1);
+            }
+            
+            const fark = sonrakiVakitZamani - simdi;
+            const kalanSaat = Math.floor(fark / (1000 * 60 * 60));
+            const kalanDakika = Math.floor((fark % (1000 * 60 * 60)) / (1000 * 60));
+            
+            if (kalanSaat >= 1) {
+                document.getElementById('kalanSure').textContent = 
+                    `${sonrakiVakit} vaktine kalan ${kalanSaat} saat ${kalanDakika} dakika`;
+            } else {
+                document.getElementById('kalanSure').textContent = 
+                    `${sonrakiVakit} vaktine kalan ${kalanDakika} dakika`;
+            }
+            
+            // Her dakika listeyi güncelle
+            if (saniye === '00') {
+                vakitleriGoster();
+            }
+        }
+
+        // Sayfa yüklendiğinde
+        window.addEventListener('load', async () => {
+            updateStatus();
+            await vakitleriYukle();
+            ekraniGuncelle();
+            
+            // Her saniye güncelle
+            setInterval(ekraniGuncelle, 1000);
+            
+            // Her saat başı vakitleri kontrol et
+            setInterval(async () => {
+                const simdi = new Date();
+                if (simdi.getMinutes() === 0) {
+                    const kaydedilmisTarih = localStorage.getItem('vakitlerTarih');
+                    const bugun = new Date().toDateString();
+                    
+                    // Gün değiştiyse yeniden yükle
+                    if (kaydedilmisTarih !== bugun && isOnline) {
+                        await vakitleriYukle();
+                    }
+                }
+            }, 60000);
+        });
+
+        // iOS için özel uyarı
+        function iosInstallPrompt() {
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+            const isInStandaloneMode = ('standalone' in window.navigator) && (window.navigator.standalone);
+            
+            if (isIOS && !isInStandaloneMode) {
+                // iOS kullanıcılarına manuel talimat göster
+                setTimeout(() => {
+                    if (!localStorage.getItem('iosPromptShown')) {
+                        alert('📱 Ana ekrana eklemek için:\n\n1. Aşağıdaki paylaş butonuna (⬆️) tıklayın\n2. "Ana Ekrana Ekle" seçeneğini seçin');
+                        localStorage.setItem('iosPromptShown', 'true');
+                    }
+                }, 5000);
+            }
+        }
+
+        // iOS kontrolü
+        iosInstallPrompt();
+    </script>
+</body>
+</html>
